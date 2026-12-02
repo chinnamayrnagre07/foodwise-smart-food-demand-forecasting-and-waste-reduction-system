@@ -1,0 +1,5 @@
+com\foodwise\app\service\ForecastService.class
+com\foodwise\app\FoodWiseApplication.class
+com\foodwise\app\model\MealRecord.class
+com\foodwise\app\repository\MealRecordRepository.class
+com\foodwise\app\controller\DashboardController.class

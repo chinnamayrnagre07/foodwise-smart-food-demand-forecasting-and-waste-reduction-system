@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FoodWise | Waste & Demand Insights</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark app-nav"><div class="container"><a class="navbar-brand fw-bold" href="/">🥗 FoodWise</a><span class="navbar-text">Food demand & waste insights</span></div></nav>
+<main class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4"><div><p class="eyebrow mb-1">CAFETERIA ANALYTICS</p><h1 class="h2 fw-bold mb-1">Daily overview</h1><p class="text-secondary mb-0">Track leftovers, understand demand, reduce avoidable waste.</p></div><div class="text-secondary small">Local demo · Sample-free until you add records</div></div>
+  <div th:if="${success}" class="alert alert-success" th:text="${success}"></div><div th:if="${error}" class="alert alert-warning" th:text="${error}"></div>
+  <section class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="metric-card"><span>Days recorded</span><strong th:text="${recordCount}">0</strong><small>Daily entries</small></div></div>
+    <div class="col-6 col-xl-3"><div class="metric-card"><span>Meals prepared</span><strong th:text="${totalPrepared}">0</strong><small>Total across records</small></div></div>
+    <div class="col-6 col-xl-3"><div class="metric-card"><span>Meals left over</span><strong th:text="${totalLeftovers}">0</strong><small>Prepared minus sold</small></div></div>
+    <div class="col-6 col-xl-3"><div class="metric-card"><span>Waste percentage</span><strong><span th:text="${#numbers.formatDecimal(wastePercent,1,1)}">0.0</span>%</strong><small>Leftovers ÷ prepared</small></div></div>
+  </section>
+  <section class="row g-3 mb-4">
+    <div class="col-lg-8"><div class="panel h-100"><div class="panel-heading"><div><h2 class="h5 mb-1">Meals sold vs leftovers</h2><p class="small text-secondary mb-0">Up to the latest 14 records</p></div></div><div class="chart-wrap"><canvas id="mealChart"></canvas></div><p th:if="${recordCount == 0}" class="text-secondary small mb-0">Add a few daily records to populate the chart.</p></div></div>
+    <div class="col-lg-4"><div class="panel h-100 forecast-panel"><p class="eyebrow">BASELINE FORECAST</p><h2 class="h5">Next-day demand</h2><div class="forecast-number" th:text="${predictedDemand}">0</div><p class="text-secondary">Estimated meals sold using the average of up to seven most recent records.</p><hr><div class="d-flex justify-content-between align-items-center"><span>Suggested preparation</span><strong th:text="${recommendedPreparation}">0</strong></div><small class="text-secondary">Includes a transparent 5% buffer.</small><hr><div class="d-flex justify-content-between"><span>Historical MAE</span><strong th:if="${mae >= 0}" th:text="${#numbers.formatDecimal(mae,1,1)} + ' meals'">—</strong><strong th:if="${mae < 0}">Need 3+ records</strong></div><small class="text-secondary">Walk-forward mean absolute error; lower is better.</small></div></div>
+  </section>
+  <section id="record-form" class="panel mb-4"><div class="panel-heading"><div><h2 class="h5 mb-1">Add daily record</h2><p class="small text-secondary mb-0">Enter real data or clearly labelled practice data.</p></div></div>
+    <form th:action="@{/records}" th:object="${newRecord}" method="post" class="row g-3">
+      <div class="col-md-3"><label class="form-label" for="recordDate">Date</label><input class="form-control" id="recordDate" type="date" th:field="*{recordDate}" required></div>
+      <div class="col-md-3"><label class="form-label" for="prepared">Meals prepared</label><input class="form-control" id="prepared" type="number" min="0" th:field="*{prepared}" required></div>
+      <div class="col-md-3"><label class="form-label" for="sold">Meals sold</label><input class="form-control" id="sold" type="number" min="0" th:field="*{sold}" required></div>
+      <div class="col-md-3"><label class="form-label" for="notes">Notes (optional)</label><input class="form-control" id="notes" type="text" maxlength="500" th:field="*{notes}" placeholder="e.g. rainy day"></div>
+      <div class="col-12"><button class="btn btn-success" type="submit">Save daily record</button></div>
+    </form>
+  </section>
+  <section class="panel"><div class="panel-heading"><div><h2 class="h5 mb-1">Record history</h2><p class="small text-secondary mb-0">Most recent first</p></div></div>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Prepared</th><th>Sold</th><th>Leftovers</th><th>Waste %</th><th>Notes</th><th></th></tr></thead><tbody>
+      <tr th:each="r : ${records}"><td th:text="${r.recordDate}"></td><td th:text="${r.prepared}"></td><td th:text="${r.sold}"></td><td th:text="${r.leftovers}"></td><td th:text="${#numbers.formatDecimal(r.wastePercent,1,1)} + '%' "></td><td th:text="${r.notes != null ? r.notes : '—'}"></td><td><form th:action="@{/records/{id}/delete(id=${r.id})}" method="post" onsubmit="return confirm('Delete this record?')"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form></td></tr>
+      <tr th:if="${#lists.isEmpty(records)}"><td colspan="7" class="text-center text-secondary py-4">No records yet. Add your first day above.</td></tr>
+    </tbody></table></div>
+  </section>
+  <p class="small text-secondary mt-4">Academic prototype: forecasts are estimates, not guarantees. Use sufficient historical data and evaluate errors before relying on recommendations.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script th:inline="javascript">
+const labels = [[${chartLabels}]];
+const sold = [[${chartSold}]];
+const leftovers = [[${chartLeftovers}]];
+const ctx = document.getElementById('mealChart');
+new Chart(ctx, {type:'bar',data:{labels:labels,datasets:[{label:'Meals sold',data:sold,backgroundColor:'#287a52',borderRadius:5},{label:'Leftovers',data:leftovers,backgroundColor:'#e7ad59',borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{position:'bottom'}}}});
+</script>
+</body></html>
